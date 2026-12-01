@@ -1,0 +1,11 @@
+Synthèse d'une espèce chimique — simulation 3D (Android)
+Hicham MESBAH
+
+1. Dézipper le dossier, puis dans Android Studio : File > Open > choisir le dossier SyntheseChimique3D.
+2. Attendre la synchronisation Gradle (connexion internet nécessaire la première fois).
+3. Brancher un téléphone (débogage USB activé) ou lancer un émulateur, puis cliquer sur Run.
+4. Pour obtenir l'APK à installer : Build > Build App Bundle(s) / APK(s) > Build APK(s).
+   Le fichier se trouve dans app/build/outputs/apk/debug/app-debug.apk
+
+La simulation se trouve dans app/src/main/assets/index.html : on peut la modifier,
+puis relancer Run. L'application fonctionne sans internet.

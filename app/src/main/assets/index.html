@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+</head>
+<body>
+<title>Labo de synthèse 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout : en-tête fin, paillasse 3D à gauche, cahier de manipulation à droite (empilé sur mobile) */
+:root{
+  --bg:#EEF2F3; --panel:#FFFFFF; --ink:#16232B; --muted:#5B6B74; --line:#D5DEE2;
+  --accent:#0B7A85; --accent-ink:#FFFFFF; --soft:#E3F1F2;
+  --heat:#D9572B; --heat-soft:#FCE9E1; --ok:#23855A; --ok-soft:#E2F3EA; --warn:#B7791F; --warn-soft:#FBF1DC;
+  --stage:#DCE5E9; --chip:#F3F6F7;
+  --f-display:"Space Grotesk",ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;
+  --f-body:Inter,ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1519; --panel:#151F25; --ink:#E4ECEF; --muted:#93A3AB; --line:#26343C;
+  --accent:#3FB7C2; --accent-ink:#06252A; --soft:#173039;
+  --heat:#F07A4F; --heat-soft:#3A2119; --ok:#4CC28A; --ok-soft:#163327; --warn:#E3B04B; --warn-soft:#352A14;
+  --stage:#121B20; --chip:#1B262C; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1519; --panel:#151F25; --ink:#E4ECEF; --muted:#93A3AB; --line:#26343C;
+  --accent:#3FB7C2; --accent-ink:#06252A; --soft:#173039;
+  --heat:#F07A4F; --heat-soft:#3A2119; --ok:#4CC28A; --ok-soft:#163327; --warn:#E3B04B; --warn-soft:#352A14;
+  --stage:#121B20; --chip:#1B262C; color-scheme:dark}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-body);display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;
+  padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand>div{display:flex;flex-direction:column;min-width:0}
+.logo{flex:0 0 auto;width:44px;height:44px;filter:drop-shadow(0 2px 4px rgba(11,122,133,.25))}
+.sig{font:700 14px/1.1 var(--f-display);letter-spacing:.14em;text-transform:uppercase;margin-top:4px;
+  background:linear-gradient(90deg,var(--accent),var(--heat));-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.sig i{font-style:normal;font-weight:500;letter-spacing:.06em;text-transform:none;font-size:15px}
+.sig-mark{display:inline-flex;align-items:center;gap:6px}
+.sig-mark .logo{width:22px;height:22px;filter:none}
+.brand h1{font:700 19px/1.15 var(--f-display);margin:0;letter-spacing:-.01em;text-wrap:balance}
+.brand p{margin:2px 0 0;color:var(--muted);font-size:12.5px}
+.brand p b{color:var(--ink);font-weight:600}
+.tabs{display:flex;gap:4px;background:var(--chip);padding:4px;border-radius:10px;border:1px solid var(--line);flex-wrap:wrap}
+.tab{border:0;background:transparent;color:var(--muted);font:600 13px var(--f-body);padding:7px 12px;border-radius:7px;cursor:pointer;display:flex;gap:7px;align-items:center}
+.tab span{font:700 11px var(--f-display);width:19px;height:19px;border-radius:50%;display:grid;place-items:center;border:1.5px solid currentColor}
+.tab[aria-selected="true"]{background:var(--panel);color:var(--accent);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.tab:focus-visible,.btn:focus-visible,.icon-btn:focus-visible,.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:12px;
+  padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.stage{position:relative;min-width:0;min-height:0;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--stage)}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl:active{cursor:grabbing}
+.ov{position:absolute;pointer-events:none}
+.ov-tl{top:12px;left:12px;display:flex;flex-direction:column;gap:6px;max-width:calc(100% - 140px)}
+.ov-tr{top:10px;right:10px;display:flex;gap:6px;pointer-events:auto}
+.ov-bl{bottom:10px;left:12px;font-size:12px;color:var(--muted);background:var(--panel);padding:4px 9px;border-radius:999px;border:1px solid var(--line);opacity:.92}
+.ov-br{bottom:10px;right:12px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 11px 4px 6px;opacity:.95}
+.ov-br .sig{margin-top:0;font-size:11.5px}.ov-br .sig i{font-size:12.5px}
+.step-chip{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 11px;font:600 13px var(--f-display)}
+.step-chip small{display:block;font:500 11px var(--f-body);color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.icon-btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 10px;font:600 12px var(--f-body);cursor:pointer}
+.icon-btn[aria-pressed="true"]{background:var(--soft);color:var(--accent);border-color:var(--accent)}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;white-space:nowrap;font:600 11.5px var(--f-body);color:var(--ink);background:var(--panel);border:1px solid var(--line);
+  padding:2px 7px;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.12);will-change:transform}
+.lbl::before{content:"";position:absolute;top:50%;width:14px;height:1.5px;background:var(--muted)}
+.lbl.r::before{right:100%}.lbl.l::before{left:100%}
+.lbl.c{font:700 12px var(--f-display);padding:1px 6px}.lbl.c::before{display:none}
+.lbl.blue{color:#1d6fd1}.lbl.red{color:var(--heat)}
+aside{min-width:0;min-height:0;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
+aside>*{flex-shrink:0}
+aside h2{font:700 17px/1.2 var(--f-display);margin:0;text-wrap:balance}
+aside h3{font:600 11px var(--f-body);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:0 0 7px}
+.intro{margin:4px 0 0;color:var(--muted)}
+.eq{background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13px;overflow-x:auto}
+.eq .f{font:600 13.5px var(--f-display);white-space:nowrap;margin-top:3px;display:block}
+.inst{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.gauge{background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.gauge small{display:block;font-size:11px;color:var(--muted)}
+.gauge b{font:700 19px var(--f-display);font-variant-numeric:tabular-nums}
+.gauge b.hot{color:var(--heat)}
+.bar{height:10px;border-radius:999px;background:var(--chip);border:1px solid var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ok));transition:width .2s linear}
+.prog-row{display:flex;justify-content:space-between;font-size:12.5px;font-variant-numeric:tabular-nums}
+.acts{display:flex;flex-direction:column;gap:6px}
+.btn{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:9px;padding:9px 11px;font:500 13.5px var(--f-body);cursor:pointer;transition:background .15s,border-color .15s}
+.btn:hover{border-color:var(--accent);background:var(--soft)}
+.btn .k{flex:0 0 22px;height:22px;border-radius:6px;display:grid;place-items:center;background:var(--chip);border:1px solid var(--line);font:700 11px var(--f-display);color:var(--muted)}
+.btn.done{color:var(--muted)}
+.btn.done .k{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.on{border-color:var(--accent);background:var(--soft)}
+.btn.on .k{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.hot.on{border-color:var(--heat);background:var(--heat-soft)}
+.btn.hot.on .k{background:var(--heat);border-color:var(--heat);color:#fff}
+.btn small{display:block;color:var(--muted);font-size:11.5px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{flex:1;border:0;background:var(--panel);color:var(--muted);padding:7px 6px;font:600 12px var(--f-body);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--soft);color:var(--accent)}
+.seg button+button{border-left:1px solid var(--line)}
+.msg{border-radius:10px;padding:10px 12px;font-size:13px;border:1px solid var(--line);background:var(--chip)}
+.msg b{display:block;font:600 12px var(--f-body);text-transform:uppercase;letter-spacing:.07em;margin-bottom:2px}
+.msg.info{background:var(--soft);border-color:transparent}.msg.info b{color:var(--accent)}
+.msg.warn{background:var(--warn-soft);border-color:transparent}.msg.warn b{color:var(--warn)}
+.msg.danger{background:var(--heat-soft);border-color:transparent}.msg.danger b{color:var(--heat)}
+.msg.ok{background:var(--ok-soft);border-color:transparent}.msg.ok b{color:var(--ok)}
+.roles{margin:0;padding:0;list-style:none;display:grid;gap:5px;font-size:12.5px}
+.roles li{display:flex;gap:8px}.roles li b{flex:0 0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:3px 9px;font-size:12px}
+.chip b{font-family:var(--f-display)}
+table.rf{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+table.rf th,table.rf td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left}
+table.rf th{color:var(--muted);font-weight:600;font-size:11.5px}
+.quiz{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:8px}
+.quiz p{margin:0;font-weight:600}
+.quiz .opts{display:flex;gap:6px;flex-wrap:wrap}
+.quiz .opts button{flex:1 1 auto;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:7px 10px;font:500 13px var(--f-body);cursor:pointer}
+.quiz .opts button.right{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
+.quiz .opts button.wrong{border-color:var(--heat);background:var(--heat-soft);color:var(--heat)}
+.quiz .fb{font-size:12.5px;color:var(--muted)}
+.reset{align-self:flex-start;border:0;background:none;color:var(--muted);font:500 12.5px var(--f-body);text-decoration:underline;cursor:pointer;padding:0}
+.foot{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+#nogl{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;color:var(--muted)}
+@media (max-width:860px){
+  body{overflow:hidden}
+  main{display:flex;flex-direction:column;gap:10px}
+  .stage{flex:0 0 52%}
+  aside{flex:1 1 auto}
+  .brand h1{font-size:17px}
+  .logo{width:38px;height:38px}
+  header{gap:8px}
+  .tabs{flex-wrap:nowrap;width:100%}
+  .tab{flex:1;justify-content:center;padding:6px 4px;font-size:11.5px;gap:5px}
+  .tab span{width:17px;height:17px;font-size:10px}
+  .tab em{display:none}
+  .ov-tl,.ov-bl{display:none}
+  .ov-br{bottom:8px;right:8px}
+}
+@media (prefers-reduced-motion: reduce){.bar i{transition:none}}
+</style>
+
+<header>
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="LG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--heat)"/></linearGradient></defs><polygon points="24,3 42.2,13.5 42.2,34.5 24,45 5.8,34.5 5.8,13.5" fill="none" stroke="url(#LG)" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="24" r="14" fill="none" stroke="url(#LG)" stroke-width="1.4" stroke-dasharray="2.6 2.2"/><text x="24" y="28" text-anchor="middle" font-family="Space Grotesk,system-ui,sans-serif" font-weight="700" font-size="11.5" fill="url(#LG)">HM</text></svg>
+    <div><h1>Synthèse d'une espèce chimique</h1><span class="sig"><i>Hicham</i> MESBAH</span></div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Étapes de la synthèse">
+    <button class="tab" role="tab" id="tab1" data-step="1" aria-selected="true"><span>1</span>Transformation<em>&nbsp;· reflux</em></button>
+    <button class="tab" role="tab" id="tab2" data-step="2" aria-selected="false"><span>2</span>Traitement<em>&nbsp;· décantation</em></button>
+    <button class="tab" role="tab" id="tab3" data-step="3" aria-selected="false"><span>3</span>Identification<em>&nbsp;· CCM</em></button>
+  </nav>
+</header>
+
+<main>
+  <div class="stage" id="stage">
+    <canvas id="gl" aria-label="Paillasse de laboratoire en 3D"></canvas>
+    <div id="labels"></div>
+    <div class="ov ov-tl"><div class="step-chip" id="chip"><small>Étape 1</small>Chauffage à reflux</div></div>
+    <div class="ov ov-tr">
+      <button class="icon-btn" id="btnLbl" aria-pressed="true">Légendes</button>
+      <button class="icon-btn" id="btnCam">Recentrer</button>
+    </div>
+    <div class="ov ov-bl">Glisser pour tourner · pincer ou molette pour zoomer</div>
+    <div class="ov ov-br"><span class="sig-mark"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="LG2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--heat)"/></linearGradient></defs><polygon points="24,3 42.2,13.5 42.2,34.5 24,45 5.8,34.5 5.8,13.5" fill="none" stroke="url(#LG2)" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="24" r="14" fill="none" stroke="url(#LG2)" stroke-width="1.4" stroke-dasharray="2.6 2.2"/><text x="24" y="28" text-anchor="middle" font-family="Space Grotesk,system-ui,sans-serif" font-weight="700" font-size="11.5" fill="url(#LG2)">HM</text></svg><span class="sig"><i>Hicham</i> MESBAH</span></span></div>
+  </div>
+  <aside id="panel" aria-live="polite"></aside>
+</main>
+
+<script>
+"use strict";
+/* =====================================================================
+   Simulation 3D — Synthèse d'une espèce chimique (TCS)
+   Hicham MESBAH
+   Moteur WebGL autonome : fonctionne hors ligne (Android WebView).
+   ===================================================================== */
+const PI=Math.PI, rnd=Math.random, clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t;
+
+/* ---------- Maths ---------- */
+function ident(){const o=new Float32Array(16);o[0]=o[5]=o[10]=o[15]=1;return o;}
+function mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s;}return o;}
+function Tm(x,y,z){const o=ident();o[12]=x;o[13]=y;o[14]=z;return o;}
+function RX(a){const o=ident(),c=Math.cos(a),s=Math.sin(a);o[5]=c;o[6]=s;o[9]=-s;o[10]=c;return o;}
+function RY(a){const o=ident(),c=Math.cos(a),s=Math.sin(a);o[0]=c;o[2]=-s;o[8]=s;o[10]=c;return o;}
+function RZ(a){const o=ident(),c=Math.cos(a),s=Math.sin(a);o[0]=c;o[1]=s;o[4]=-s;o[5]=c;return o;}
+function Sm(x,y,z){const o=ident();o[0]=x;o[5]=y;o[10]=z;return o;}
+function persp(f,a,n,fa){const t=1/Math.tan(f/2),o=new Float32Array(16);o[0]=t/a;o[5]=t;o[10]=(fa+n)/(n-fa);o[11]=-1;o[14]=2*fa*n/(n-fa);return o;}
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
+      dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], nrm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l];};
+function lookAt(e,c,u){const z=nrm(sub(e,c)),x=nrm(cross(u,z)),y=cross(z,x);
+  return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1]);}
+function xf(m,p){const x=p[0],y=p[1],z=p[2];return [m[0]*x+m[4]*y+m[8]*z+m[12],m[1]*x+m[5]*y+m[9]*z+m[13],m[2]*x+m[6]*y+m[10]*z+m[14],m[3]*x+m[7]*y+m[11]*z+m[15]];}
+
+/* ---------- Géométrie (triangles : pos + normale) ---------- */
+function lathe(pr,seg=36){
+  const n=pr.length,nr=[],out=[];
+  for(let i=0;i<n;i++){const a=pr[Math.max(0,i-1)],b=pr[Math.min(n-1,i+1)];const dr=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dr,dy)||1;nr.push([dy/l,-dr/l]);}
+  for(let s=0;s<seg;s++){
+    const a0=s/seg*2*PI,a1=(s+1)/seg*2*PI,c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);
+    for(let i=0;i<n-1;i++){
+      const P=(k,c,sn)=>[pr[k][0]*c,pr[k][1],pr[k][0]*sn,nr[k][0]*c,nr[k][1],nr[k][0]*sn];
+      const A=P(i,c0,s0),B=P(i,c1,s1),C=P(i+1,c1,s1),D=P(i+1,c0,s0);
+      out.push(...A,...B,...C,...A,...C,...D);
+    }
+  }
+  return out;
+}
+function off(arr,dx,dy,dz){for(let i=0;i<arr.length;i+=6){arr[i]+=dx;arr[i+1]+=dy;arr[i+2]+=dz;}return arr;}
+function box(w,h,d,cx=0,cy=0,cz=0){
+  const x=w/2,y=h/2,z=d/2,o=[];
+  const q=(a,b,c,e,n)=>{for(const p of [a,b,c,a,c,e])o.push(p[0]+cx,p[1]+cy,p[2]+cz,n[0],n[1],n[2]);};
+  q([-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z],[0,0,1]); q([x,-y,-z],[-x,-y,-z],[-x,y,-z],[x,y,-z],[0,0,-1]);
+  q([x,-y,z],[x,-y,-z],[x,y,-z],[x,y,z],[1,0,0]); q([-x,-y,-z],[-x,-y,z],[-x,y,z],[-x,y,-z],[-1,0,0]);
+  q([-x,y,z],[x,y,z],[x,y,-z],[-x,y,-z],[0,1,0]); q([-x,-y,-z],[x,-y,-z],[x,-y,z],[-x,-y,z],[0,-1,0]);
+  return o;
+}
+function sphere(r,cx=0,cy=0,cz=0,seg=14){const pr=[];for(let i=0;i<=10;i++){const t=i/10*PI;pr.push([r*Math.sin(t),-r*Math.cos(t)]);}return off(lathe(pr,seg),cx,cy,cz);}
+function tube(a,b,r,seg=12){
+  const d=sub(b,a),w=nrm(d);let u=Math.abs(w[1])<0.9?cross(w,[0,1,0]):cross(w,[1,0,0]);u=nrm(u);const v=cross(w,u),o=[];
+  for(let s=0;s<seg;s++){
+    const t0=s/seg*2*PI,t1=(s+1)/seg*2*PI;
+    const n0=[u[0]*Math.cos(t0)+v[0]*Math.sin(t0),u[1]*Math.cos(t0)+v[1]*Math.sin(t0),u[2]*Math.cos(t0)+v[2]*Math.sin(t0)];
+    const n1=[u[0]*Math.cos(t1)+v[0]*Math.sin(t1),u[1]*Math.cos(t1)+v[1]*Math.sin(t1),u[2]*Math.cos(t1)+v[2]*Math.sin(t1)];
+    const P=(p,n)=>[p[0]+n[0]*r,p[1]+n[1]*r,p[2]+n[2]*r,n[0],n[1],n[2]];
+    const A=P(a,n0),B=P(a,n1),C=P(b,n1),D=P(b,n0);o.push(...A,...B,...C,...A,...C,...D);
+  }
+  return o;
+}
+function hose(pts,r){let o=[];for(let i=0;i<pts.length-1;i++)o=o.concat(tube(pts[i],pts[i+1],r));for(let i=1;i<pts.length-1;i++)o=o.concat(sphere(r,...pts[i],10));return o;}
+function torus(R,r,seg=40,sides=10){const o=[];
+  const P=(a,b)=>{const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);return [(R+r*cb)*ca,r*sb,(R+r*cb)*sa,cb*ca,sb,cb*sa];};
+  for(let i=0;i<seg;i++)for(let j=0;j<sides;j++){const a0=i/seg*2*PI,a1=(i+1)/seg*2*PI,b0=j/sides*2*PI,b1=(j+1)/sides*2*PI;
+    const A=P(a0,b0),B=P(a1,b0),C=P(a1,b1),D=P(a0,b1);o.push(...A,...B,...C,...A,...C,...D);}return o;}
+const DISK=lathe([[1,0],[0,0]],24);
+
+/* ---------- WebGL ---------- */
+const cv=document.getElementById('gl');
+const gl=cv.getContext('webgl',{antialias:true,alpha:false})||cv.getContext('experimental-webgl');
+if(!gl){document.getElementById('stage').insertAdjacentHTML('beforeend','<div id="nogl">La 3D (WebGL) n\'est pas disponible sur cet appareil.</div>');}
+function shader(t,src){const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(s));return s;}
+function program(vs,fs){const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,vs));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);return p;}
+const VS=`attribute vec3 aP;attribute vec3 aN;uniform mat4 uP,uV,uM;varying vec3 vN;varying vec3 vW;
+void main(){vec4 w=uM*vec4(aP,1.0);vW=w.xyz;vN=(uM*vec4(aN,0.0)).xyz;gl_Position=uP*uV*w;}`;
+const FS=`precision mediump float;varying vec3 vN;varying vec3 vW;uniform vec3 uC,uCam;uniform float uA,uG,uE;
+void main(){vec3 N=normalize(vN);vec3 V=normalize(uCam-vW);if(dot(N,V)<0.0)N=-N;
+vec3 L1=normalize(vec3(0.45,0.9,0.65)),L2=normalize(vec3(-0.7,0.35,-0.4));
+float d=max(dot(N,L1),0.0)*0.72+max(dot(N,L2),0.0)*0.25+0.32;
+vec3 H=normalize(L1+V);float sp=pow(max(dot(N,H),0.0),uG>0.5?90.0:28.0)*(uG>0.5?1.0:0.18);
+vec3 c=uC*d+vec3(sp)+uC*uE;float a=uA;
+if(uG>0.5){float f=pow(1.0-abs(dot(N,V)),2.2);a=clamp(uA+f*0.5+sp*0.8,0.0,1.0);c=mix(c,vec3(0.85,0.95,1.0),f*0.4);}
+gl_FragColor=vec4(c,a);}`;
+const PVS=`attribute vec3 aP;attribute vec4 aC;attribute float aS;uniform mat4 uP,uV;uniform float uH;varying vec4 vC;
+void main(){vec4 v=uV*vec4(aP,1.0);gl_Position=uP*v;gl_PointSize=max(1.0,aS*uH/(-v.z));vC=aC;}`;
+const PFS=`precision mediump float;varying vec4 vC;void main(){vec2 d=gl_PointCoord-0.5;float r=dot(d,d);if(r>0.25)discard;
+float hl=clamp(0.18-length(d-vec2(-0.13,-0.13)),0.0,1.0)*1.4;gl_FragColor=vec4(vC.rgb+hl,vC.a*(1.0-smoothstep(0.14,0.25,r)));}`;
+let P,PP,loc={},ploc={},pbuf;
+if(gl){
+  P=program(VS,FS);PP=program(PVS,PFS);
+  for(const k of ['aP','aN'])loc[k]=gl.getAttribLocation(P,k);
+  for(const k of ['uP','uV','uM','uC','uCam','uA','uG','uE'])loc[k]=gl.getUniformLocation(P,k);
+  for(const k of ['aP','aC','aS'])ploc[k]=gl.getAttribLocation(PP,k);
+  for(const k of ['uP','uV','uH'])ploc[k]=gl.getUniformLocation(PP,k);
+  pbuf=gl.createBuffer();
+}
+function mesh(data,dyn){if(!gl)return {n:0};const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),dyn?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);return {b,n:data.length/6};}
+function remesh(m,data){if(!gl)return;gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);m.n=data.length/6;}
+
+/* ---------- Scène ---------- */
+const objs=[];
+function grp(o){return Object.assign({pos:[0,0,0],rx:0,ry:0,rz:0,sc:[1,1,1],parent:null},o);}
+function add(m,o){const ob=Object.assign({mesh:m,color:[1,1,1],alpha:1,glass:0,emit:0,order:0,vis:true,pos:[0,0,0],rx:0,ry:0,rz:0,sc:[1,1,1],parent:null,c:null},o);objs.push(ob);return ob;}
+function model(o){let m=Tm(...o.pos);if(o.ry)m=mul(m,RY(o.ry));if(o.rx)m=mul(m,RX(o.rx));if(o.rz)m=mul(m,RZ(o.rz));if(o.sc[0]!==1||o.sc[1]!==1||o.sc[2]!==1)m=mul(m,Sm(...o.sc));return o.parent?mul(model(o.parent),m):m;}
+const GLASS={color:[0.82,0.92,0.97],alpha:0.08,glass:1,order:3};
+const METAL={color:[0.62,0.65,0.68]}, RUBBER={color:[0.82,0.47,0.24]};
+
+// Paillasse et mur
+add(mesh(box(36,0.4,6.4,11.5,-0.2,0)),{color:[0.80,0.75,0.68]});
+add(mesh(box(36,0.05,6.42,11.5,-0.01,0)),{color:[0.36,0.38,0.40]});
+const wall=add(mesh(box(36,16,0.2,11.5,8,-3.3)),{color:[0.86,0.89,0.90]});
+for(let i=0;i<7;i++)add(mesh(box(36,0.02,0.05,11.5,1.5+i*2.1,-3.18)),{color:[0.78,0.82,0.84]});
+
+/* ===== Étape 1 : chauffage à reflux (x = 0) ===== */
+const RC=3.4,RR=1.3;               // centre et rayon du ballon
+const rig=grp({});                 // montage (léger tremblement si soubresauts)
+// support élévateur
+add(mesh(box(3.2,0.12,2.4,0,0.06,0)),{...METAL,parent:rig});
+add(mesh(box(3.2,0.12,2.4,0,1.09,0)),{...METAL,parent:rig});
+for(const z of [-1.0,1.0])for(const a of [0.34,-0.34])add(mesh(box(3.0,0.09,0.06,0,0,0)),{color:[0.45,0.48,0.5],pos:[0,0.58,z],rz:a,parent:rig});
+add(mesh(tube([1.4,0.58,1.0],[1.4,0.58,1.35],0.09)),{color:[0.2,0.2,0.22],parent:rig});
+// chauffe-ballon
+(()=>{const pr=[[0,1.15],[1.75,1.15],[1.75,2.72],[1.62,2.85],[1.25,2.86]];const a0=Math.asin(1.25/1.36);
+  for(let i=1;i<=10;i++){const a=a0*(1-i/10);pr.push([1.36*Math.sin(a),RC-1.36*Math.cos(a)]);}
+  add(mesh(lathe(pr,40)),{color:[0.26,0.30,0.35],parent:rig});})();
+add(mesh(box(1.2,0.32,0.05,0,1.7,1.76)),{color:[0.15,0.17,0.2],parent:rig});
+const led=add(mesh(box(0.16,0.16,0.04,-0.35,1.7,1.8)),{color:[0.35,0.1,0.08],parent:rig});
+add(mesh(tube([0.3,1.7,1.76],[0.3,1.7,1.98],0.13)),{color:[0.85,0.85,0.85],parent:rig});
+// ballon
+(()=>{const pr=[];const tm=PI-Math.asin(0.28/RR);for(let i=0;i<=22;i++){const t=tm*i/22;pr.push([RR*Math.sin(t),RC-RR*Math.cos(t)]);}
+  pr.push([0.28,5.05],[0.28,5.55],[0.34,5.6],[0.34,5.68]);add(mesh(lathe(pr,40)),{...GLASS,parent:rig});})();
+const flaskLiq=add(mesh([],true),{color:[0.9,0.92,0.95],alpha:0.55,order:1,parent:rig});
+const stones=[];for(const [x,z] of [[-0.35,0.2],[0.25,-0.3],[0.05,0.4],[0.4,0.15],[-0.15,-0.25]])
+  stones.push(add(mesh(sphere(0.085,x,RC-RR+0.13+Math.hypot(x,z)*0.07,z,8)),{color:[0.35,0.34,0.33],vis:false,parent:rig}));
+// réfrigérant à boules
+const BULBS=[6.95,7.85,8.75,9.65];
+function rTube(y){let r=0.2;for(const c of BULBS){const u=(y-c)/0.42;if(Math.abs(u)<1)r=Math.max(r,0.2+0.28*Math.cos(u*PI/2));}return r;}
+(()=>{const pr=[[0.2,5.45]];for(let y=5.5;y<=11.55;y+=0.05)pr.push([rTube(y),y]);pr.push([0.24,11.6],[0.24,11.66]);add(mesh(lathe(pr,32)),{...GLASS,parent:rig});})();
+add(mesh(lathe([[0.2,6.1],[0.72,6.35],[0.72,10.65],[0.2,10.9]],36)),{...GLASS,alpha:0.06,parent:rig});
+const NZ_IN=6.6,NZ_OUT=10.4;
+for(const y of [NZ_IN,NZ_OUT])add(mesh(tube([0.68,y,0],[1.25,y,0],0.12)),{...GLASS,alpha:0.15,parent:rig});
+const jackFull=add(mesh(lathe([[0.22,6.15],[0.69,6.38],[0.69,10.62],[0.22,10.87]],36)),{color:[0.35,0.62,0.98],alpha:0.26,order:1,vis:false,parent:rig});
+const jackPart=add(mesh(lathe([[0.22,6.15],[0.69,6.38],[0.69,7.6],[0.22,7.6]],36)),{color:[0.35,0.62,0.98],alpha:0.26,order:1,vis:false,parent:rig});
+// tuyaux, robinet, évier
+add(mesh(hose([[1.22,NZ_IN,0],[2.0,NZ_IN,0],[2.5,6.0,0],[2.5,0.75,0.35],[2.9,0.3,0.35],[4.05,0.3,0.35]],0.1)),{...RUBBER,parent:rig});
+add(mesh(hose([[1.22,NZ_OUT,0],[2.2,NZ_OUT,0],[3.1,9.7,0],[3.1,0.75,-0.8],[3.5,0.3,-0.8],[4.4,0.3,-0.8]],0.1)),{...RUBBER,parent:rig});
+add(mesh(box(0.5,1.0,0.5,4.3,0.5,0.35)),{color:[0.55,0.6,0.66]});
+const tapH=add(mesh(box(0.08,0.06,0.5,0,0,0)),{color:[0.15,0.4,0.85],pos:[4.3,1.05,0.35]});
+add(mesh(box(1.3,0.35,1.0,4.95,0.175,-0.8)),{color:[0.7,0.73,0.76]});
+add(mesh(box(1.1,0.05,0.8,4.95,0.36,-0.8)),{color:[0.42,0.46,0.5]});
+// potence
+add(mesh(box(2.0,0.15,2.0,-2.6,0.075,0)),{color:[0.3,0.33,0.37]});
+add(mesh(tube([-3.2,0,0],[-3.2,12,0],0.08)),METAL);
+for(const [y,zj] of [[5.25,0.36],[8.4,0.8]]){
+  add(mesh(box(0.34,0.34,0.34,-3.2,y,0)),{color:[0.25,0.27,0.3]});
+  add(mesh(tube([-3.2,y,0],[-0.45,y,0],0.05)),METAL);
+  add(mesh(box(0.9,0.16,0.08,-0.2,y,zj)),{color:[0.25,0.27,0.3]});
+  add(mesh(box(0.9,0.16,0.08,-0.2,y,-zj)),{color:[0.25,0.27,0.3]});
+}
+
+/* ===== Étape 2 : ampoule à décanter (x = 12) ===== */
+const FX=12,FP=6.2;
+const fun=grp({pos:[FX,FP,0]});
+function rFun(y){if(y<4.5)return 0.06;if(y<=7.2)return 0.12+(y-4.5)/2.7*0.98;if(y<8.15){const u=(y-7.2)/1.0;return Math.max(0.32,1.1*Math.sqrt(Math.max(0,1-u*u)));}return 0.32;}
+const rIn=y=>rFun(y)*0.93;
+(()=>{const pr=[[0.07,2.6],[0.07,4.0],[0.11,4.05],[0.11,4.42]];for(let y=4.5;y<8.15;y+=0.1)pr.push([rFun(y),y]);pr.push([0.32,8.2],[0.32,8.6],[0.37,8.65],[0.37,8.72]);
+  add(mesh(lathe(pr,40)),{...GLASS,pos:[0,-FP,0],parent:fun});})();
+add(mesh(tube([0,4.22,-0.42],[0,4.22,0.42],0.15)),{color:[0.94,0.94,0.92],pos:[0,-FP,0],parent:fun});
+const cock=add(mesh(box(0.1,0.6,0.08)),{color:[0.94,0.94,0.92],pos:[0,4.22-FP,0.5],rz:PI/2,parent:fun});
+const STOP_PR=[[0,8.5],[0.29,8.5],[0.34,8.95],[0.44,9.0],[0.44,9.22],[0,9.26]];
+const stopOn=add(mesh(lathe(STOP_PR,24)),{color:[0.95,0.95,0.93],pos:[0,-FP,0],parent:fun,vis:false});
+const stopOff=add(mesh(off(lathe(STOP_PR,24),0,-8.5,0)),{color:[0.95,0.95,0.93],pos:[FX+1.9,0.0,1.3],vis:true});
+const funBot=add(mesh([],true),{alpha:0.6,order:1,pos:[0,-FP,0],parent:fun,vis:false});
+const funTop=add(mesh([],true),{alpha:0.7,order:1,pos:[0,-FP,0],parent:fun,vis:false});
+// support
+add(mesh(box(2.2,0.18,1.9,FX-2.1,0.09,0)),{color:[0.3,0.33,0.37]});
+add(mesh(tube([FX-2.6,0,0],[FX-2.6,9.4,0],0.08)),METAL);
+add(mesh(box(0.32,0.32,0.32,FX-2.6,5.95,0)),{color:[0.25,0.27,0.3]});
+add(mesh(tube([FX-2.6,5.95,0],[FX-0.72,5.95,0],0.05)),METAL);
+add(mesh(off(torus(0.72,0.05),FX,5.95,0)),METAL);
+// bécher
+add(mesh(lathe([[0,0.02],[0.95,0.02],[0.95,1.9],[1.0,1.95]],40),{}),Object.assign({},GLASS,{pos:[FX,0,0]}));
+const beakLiq=add(mesh([],true),{color:[0.5,0.72,0.96],alpha:0.55,order:1,pos:[FX,0,0],vis:false});
+for(let i=1;i<=3;i++)add(mesh(box(0.25,0.015,0.01,0,0.4*i,0.955)),{color:[0.4,0.45,0.5],pos:[FX,0,0]});
+
+/* ===== Étape 3 : CCM (x = 22) ===== */
+const CX=22;
+add(mesh(box(2.6,3.4,1.5,CX,1.72,0)),{...GLASS,alpha:0.05});
+const eluent=add(mesh(box(2.5,0.3,1.4,CX,0.19,0)),{color:[0.62,0.8,0.96],alpha:0.45,order:1});
+const lid=add(mesh(box(2.8,0.08,1.7)),{...GLASS,alpha:0.12,pos:[CX+3.3,0.04,-0.6]});
+const plate=grp({pos:[CX+3.2,0.06,0.9],rx:-PI/2});
+add(mesh(box(1.8,2.8,0.04,0,1.4,0)),{color:[0.97,0.97,0.95],parent:plate});
+add(mesh(box(1.82,2.8,0.02,0,1.4,-0.03)),{color:[0.7,0.72,0.74],parent:plate});
+const wet=add(mesh(box(1.8,1,0.006,0,0.5,0)),{color:[0.8,0.87,0.93],alpha:0.28,order:2,pos:[0,0,0.024],sc:[1,0.01,1],parent:plate,vis:false});
+add(mesh(box(1.6,0.014,0.006,0,0,0)),{color:[0.35,0.35,0.38],pos:[0,0.5,0.026],parent:plate});
+const frontMark=add(mesh(box(1.6,0.014,0.006,0,0,0)),{color:[0.35,0.35,0.38],pos:[0,2.4,0.026],parent:plate,vis:false});
+const RF={A:0.38,B:0.78};
+const spots=[
+  {id:'A',x:-0.55,rf:RF.A,s:0.09},{id:'B',x:0,rf:RF.B,s:0.09},{id:'C1',x:0.55,rf:RF.B,s:0.095},{id:'C2',x:0.55,rf:RF.A,s:0.06}
+].map(d=>Object.assign(d,{o:add(mesh(DISK),{color:[0.9,0.86,0.6],pos:[d.x,0.5,0.03],rx:PI/2,sc:[d.s,1,d.s],parent:plate,vis:false,order:0})}));
+
+/* ---------- Particules ---------- */
+let parts=[];
+const MAXP=900;
+function emit(p){if(parts.length<MAXP)parts.push(p);}
+
+/* ---------- État ---------- */
+const S={step:1,labels:true,flash:null,flashT:0};
+const R0=()=>({alc:false,acid:false,cat:false,pumice:false,water:false,dir:'bas',heat:false,T:20,vol:0,prog:0,time:0,lost:0,bump:1.5,jit:0,done:false});
+const D0=()=>({filled:false,salted:false,stopper:false,shake:0,mixed:false,sep:0,separating:false,open:false,Vorg:24,Vaq:0,Vb:0,drained:false,q:null});
+const C0=()=>({dep:false,inside:false,lid:false,anim:null,front:0.3,eluting:false,out:false,revealed:false,q1:null,q2:null});
+S.r=R0();S.d=D0();S.c=C0();
+
+/* ---------- Volumes ---------- */
+function capV(h){return PI*h*h*(3*RR-h)/3;}
+const FLASK_K=capV(1.18*RR)/52;
+function flaskH(vol){const v=vol*FLASK_K;let a=0,b=2*RR;for(let i=0;i<30;i++){const m=(a+b)/2;if(capV(m)<v)a=m;else b=m;}return a;}
+function flaskLiqTop(){return RC-RR+flaskH(S.r.vol);}
+function rFlask(y){return Math.sqrt(Math.max(0,RR*RR-(y-RC)*(y-RC)));}
+const FT=[];(()=>{let acc=0;for(let y=4.5;y<=8.3;y+=0.01){FT.push([y,acc]);acc+=PI*rIn(y)**2*0.01;}})();
+const FUN_K=(()=>{for(const [y,v] of FT)if(y>=7.35)return v/90;return 1;})();
+function funH(mL){const v=mL*FUN_K;for(const [y,a] of FT)if(a>=v)return y;return 8.2;}
+function liqFun(y0,y1){const pr=[[0,y0]];const n=16;for(let i=0;i<=n;i++){const y=y0+(y1-y0)*i/n;pr.push([rIn(y),y]);}pr.push([0,y1]);return lathe(pr,32);}
+
+let lastFlaskVol=-1;
+function updateFlaskMesh(){
+  const v=S.r.vol;if(Math.abs(v-lastFlaskVol)<0.05)return;lastFlaskVol=v;
+  if(v<=0.2){flaskLiq.vis=false;return;}flaskLiq.vis=true;
+  const top=flaskLiqTop(),y0=RC-RR+0.02,pr=[[0,y0]];
+  for(let i=1;i<=16;i++){const y=lerp(y0,top,i/16);pr.push([rFlask(y)*0.95,y]);}pr.push([0,top]);
+  remesh(flaskLiq.mesh,lathe(pr,32));
+}
+let lastFun='';
+function updateFunMesh(){
+  const d=S.d,key=[d.filled,d.salted,d.Vaq.toFixed(1),d.Vorg].join('|');if(key===lastFun)return;lastFun=key;
+  if(!d.filled){funBot.vis=funTop.vis=false;return;}
+  const yA=funH(d.Vaq),yT=funH(d.Vaq+d.Vorg);
+  if(d.Vaq>0.3){funBot.vis=true;remesh(funBot.mesh,liqFun(4.5,yA));}else funBot.vis=false;
+  funTop.vis=true;remesh(funTop.mesh,liqFun(d.Vaq>0.3?yA:4.5,yT));
+}
+let lastB=-1;
+function updateBeaker(){const v=S.d.Vb;if(Math.abs(v-lastB)<0.1)return;lastB=v;if(v<0.3){beakLiq.vis=false;return;}beakLiq.vis=true;
+  const h=0.04+v/66*1.45;remesh(beakLiq.mesh,lathe([[0,0.04],[0.9,0.04],[0.9,h],[0,h]],32));}
+
+/* ---------- Simulation ---------- */
+const COL={mix:[0.93,0.93,0.9],ester:[0.98,0.84,0.45],emul:[0.9,0.87,0.74],aq:[0.52,0.74,0.97],org:[0.97,0.8,0.38]};
+function mixc(a,b,t){return [lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)];}
+function flash(type,title,text){S.flash={type,title,text};S.flashT=5;}
+
+function waterPath(s,ang,dir){
+  const yi=dir==='bas'?NZ_IN:NZ_OUT, yo=dir==='bas'?NZ_OUT:NZ_IN;
+  if(s<0.12){const u=s/0.12;return [lerp(1.5,0.6,u),yi,0];}
+  if(s>0.88){const u=(s-0.88)/0.12;return [lerp(0.6,1.5,u),yo,0];}
+  const u=(s-0.12)/0.76,a=ang+u*(dir==='bas'?7:3)*PI,y=dir==='bas'?lerp(yi,yo,u):lerp(yi,lerp(yo,yo+1.2,u),u);
+  return [0.6*Math.cos(a)*(dir==='bas'?1:0.98),dir==='bas'?y:lerp(yi,6.5,Math.pow(u,0.5)),0.6*Math.sin(a)];
+}
+
+function stepReflux(dt){
+  const r=S.r;
+  const boil=r.heat&&r.T>=99.5&&r.vol>0;
+  if(r.heat){r.T=r.T<100?Math.min(100.4,r.T+dt*12):100+Math.sin(performance.now()/700)*0.4;}
+  else r.T=Math.max(20,r.T-dt*(r.T>60?4:2));
+  if(boil){
+    r.time+=dt;
+    if(r.alc&&r.acid){const k=r.cat?0.09:0.022;r.prog=Math.min(100,r.prog+(100-r.prog)*k*dt);if(r.prog>99.4)r.prog=100;}
+    const loss=!r.water?0.9:(r.dir==='haut'?0.35:0);
+    if(loss){r.vol=Math.max(0,r.vol-loss*dt);r.lost+=loss*dt;}
+    if(r.vol<6){r.heat=false;flash('danger','Chauffage coupé','Presque tout le liquide s\'est évaporé et a été perdu. Réinitialisez l\'étape et pensez à faire circuler l\'eau dans le réfrigérant.');renderPanel();}
+  }
+  if(r.prog>=100&&!r.done){r.done=true;renderPanel();}
+  // particules
+  const top=flaskLiqTop();
+  if(boil){
+    const nb=r.pumice?40:5;
+    for(let i=0;i<nb*dt*(1+rnd());i++){
+      let x,z;if(r.pumice){const st=stones[(rnd()*stones.length)|0].mesh;x=(rnd()-0.5)*0.9;z=(rnd()-0.5)*0.9;}else{const a=rnd()*2*PI,q=rnd()*0.8;x=Math.cos(a)*q;z=Math.sin(a)*q;}
+      emit({t:'bub',p:[x,RC-RR+0.15,z],s:0.05+rnd()*0.04,top});
+    }
+    if(!r.pumice){r.bump-=dt;if(r.bump<=0){r.bump=1.4+rnd()*1.8;r.jit=0.35;for(let i=0;i<14;i++){const a=rnd()*2*PI,q=rnd()*0.6;emit({t:'bub',p:[Math.cos(a)*q,RC-RR+0.2,Math.sin(a)*q],s:0.14+rnd()*0.12,top});}
+      for(let i=0;i<8;i++)emit({t:'spl',p:[(rnd()-0.5)*0.4,top,(rnd()-0.5)*0.4],v:[(rnd()-0.5)*1.2,2+rnd()*2,(rnd()-0.5)*1.2],s:0.07,life:0.8});}}
+    for(let i=0;i<18*dt;i++){
+      const ch=r.water?(r.dir==='bas'?6.5+rnd()*1.7:8.6+rnd()*4):99;
+      emit({t:'vap',p:[(rnd()-0.5)*0.35,top,(rnd()-0.5)*0.35],s:0.15+rnd()*0.09,ch,ph:rnd()*6});
+    }
+  }
+  if(r.water){
+    for(let i=0;i<(r.dir==='bas'?16:9)*dt;i++)emit({t:'wat',s0:0,u:0,ang:rnd()*2*PI,s:0.09});
+  }
+  r.jit=Math.max(0,r.jit-dt);
+  rig.pos[0]=r.jit>0?Math.sin(performance.now()/22)*0.05*r.jit/0.35:0;
+}
+
+function stepDecant(dt){
+  const d=S.d;
+  if(d.shake>0){d.shake=Math.max(0,d.shake-dt);const env=Math.sin(Math.min(1,(2.6-d.shake)/0.4)*PI/2)*Math.min(1,d.shake/0.4);
+    fun.rz=Math.sin(performance.now()/95)*0.55*env;fun.pos[1]=FP+1.3*env;fun.pos[0]=FX-0.6*env;
+    if(d.shake===0){fun.rz=0;fun.pos=[FX,FP,0];d.mixed=true;renderPanel();}}
+  if(d.separating){d.sep=Math.min(1,d.sep+dt/4);if(d.sep>=1){d.separating=false;renderPanel();}}
+  // couleurs des phases
+  if(d.filled){
+    if(!d.salted){funTop.color=COL.mix.slice();funTop.color=mixc(COL.mix,COL.ester,0.55);funTop.alpha=0.62;}
+    else if(d.shake>0||(d.mixed&&d.sep===0)){ // émulsion : une seule couche apparente
+      funBot.color=COL.emul;funTop.color=COL.emul;funBot.alpha=funTop.alpha=0.8;}
+    else if(d.mixed){const t=d.sep;funBot.color=mixc(COL.emul,COL.aq,t);funTop.color=mixc(COL.emul,COL.org,t);funBot.alpha=lerp(0.8,0.5,t);funTop.alpha=lerp(0.8,0.68,t);}
+    else{funBot.color=COL.aq;funTop.color=mixc(COL.mix,COL.ester,0.55);funBot.alpha=0.5;funTop.alpha=0.62;}
+  }
+  cock.rz=d.open?0:PI/2;
+  if(d.open){
+    d.Vaq=Math.max(0,d.Vaq-dt*9);d.Vb+=dt*9;
+    for(let i=0;i<40*dt;i++)emit({t:'str',p:[FX+(rnd()-0.5)*0.03,2.55,(rnd()-0.5)*0.03],v:[0,-0.5,0],s:0.07});
+    if(d.Vaq<=0){d.Vaq=0;d.open=false;d.drained=true;flash('ok','Phase aqueuse recueillie','Robinet refermé au bon moment : la phase organique reste dans l\'ampoule.');renderPanel();}
+  }
+  if(d.mixed&&d.sep<1&&d.shake===0&&parts.filter(p=>p.t==='drp').length<70){
+    const y0=4.7,y1=funH(d.Vaq+d.Vorg)-0.05;
+    for(let i=0;i<70;i++){const y=lerp(y0,y1,rnd()),a=rnd()*2*PI,q=rnd()*rIn(y)*0.8,org=rnd()<0.42;
+      emit({t:'drp',p:[FX+Math.cos(a)*q,y,Math.sin(a)*q],org,s:0.07+rnd()*0.05,a0:a,q0:rnd()});}
+  }
+}
+
+function stepCCM(dt){
+  const c=S.c;
+  if(c.anim){c.anim.t=Math.min(1,c.anim.t+dt/1.6);const u=c.anim.t,e=u<0.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+    const A=c.anim.a,B=c.anim.b;plate.pos=[lerp(A.p[0],B.p[0],e),lerp(A.p[1],B.p[1],e)+Math.sin(u*PI)*3.6,lerp(A.p[2],B.p[2],e)];plate.rx=lerp(A.rx,B.rx,e);
+    if(u>=1){const cb=c.anim.done;c.anim=null;cb&&cb();renderPanel();}}
+  if(c.eluting){c.front=Math.min(2.5,c.front+dt*0.26);if(c.front>=2.5){c.eluting=false;flash('info','Élution terminée','L\'éluant est presque en haut : retirez la plaque et marquez le front au crayon.');renderPanel();}}
+  wet.vis=c.front>0.31;wet.sc=[1,Math.max(0.01,c.front),1];
+  for(const s of spots){const y=0.5+(c.front>0.5?s.rf*(c.front-0.5):0);s.o.pos[1]=y;
+    s.o.color=c.revealed?(s.id==='C2'?[0.55,0.33,0.68]:[0.42,0.18,0.58]):[0.94,0.93,0.86];}
+}
+
+function updateParts(dt){
+  const r=S.r,top=flaskLiqTop(),jx=rig.pos[0];
+  const out=[];
+  for(const p of parts){
+    let keep=true;
+    switch(p.t){
+      case 'bub':p.p[1]+=dt*(1.1+p.s*6);p.p[0]+=Math.sin(p.p[1]*9)*0.003;if(p.p[1]>=flaskLiqTop()-0.02)keep=false;p.c=[0.95,0.98,1,0.55];break;
+      case 'spl':p.v[1]-=dt*9;for(let k=0;k<3;k++)p.p[k]+=p.v[k]*dt;p.life-=dt;if(p.life<=0||p.p[1]<top)keep=false;p.c=[0.92,0.9,0.75,0.8];break;
+      case 'vap':{p.p[1]+=dt*1.7;p.ph+=dt*3;const y=p.p[1],lim=y<RC?rFlask(y)*0.8:(y<5.6?0.22:rTube(y)*0.8);
+        p.p[0]=clamp(p.p[0]+Math.sin(p.ph)*0.004,-lim,lim);p.p[2]=clamp(p.p[2]+Math.cos(p.ph)*0.004,-lim,lim);
+        if(y>=p.ch){p.t='drop';p.s=0.085;const a=rnd()*2*PI;p.a=a;}
+        else if(y>11.6){p.t='esc';p.v=[(rnd()-0.5)*0.9,0.6+rnd()*0.5,(rnd()-0.5)*0.9];p.life=2.5;}
+        p.c=[1,1,1,0.22];break;}
+      case 'drop':{p.p[1]-=dt*2.3;const y=p.p[1],w=(y<5.6&&y>RC?0.2:(y<=RC?rFlask(y)*0.9:rTube(y)*0.85));p.p[0]=Math.cos(p.a)*w;p.p[2]=Math.sin(p.a)*w;
+        if(y<=top)keep=false;p.c=[0.7,0.84,1,0.95];break;}
+      case 'esc':for(let k=0;k<3;k++)p.p[k]+=p.v[k]*dt;p.s+=dt*0.25;p.life-=dt;if(p.life<=0)keep=false;p.c=[0.97,0.97,0.97,0.3*p.life/2.5];break;
+      case 'wat':{if(!r.water){keep=false;break;}p.u+=dt*(r.dir==='bas'?0.17:0.32);if(p.u>=1){keep=false;break;}
+        const q=waterPath(p.u,p.ang,r.dir);p.p=[q[0],q[1],q[2]];const hot=r.heat?clamp((r.T-45)/55,0,1):0,w=clamp((p.u-0.3)/0.6,0,1)*hot;
+        p.c=[lerp(0.2,0.95,w),lerp(0.5,0.55,w),lerp(0.95,0.35,w),0.85];break;}
+      case 'str':p.v[1]-=dt*9;p.p[1]+=p.v[1]*dt;const bt=0.04+S.d.Vb/66*1.45;if(p.p[1]<=bt)keep=false;p.c=[0.5,0.72,0.97,0.9];break;
+      case 'drp':{const d=S.d;if(!d.mixed||d.sep>=1){keep=false;break;}const yA=funH(d.Vaq),yT=funH(d.Vaq+d.Vorg);
+        const ty=p.org?lerp(yA+0.08,yT-0.08,p.q0):lerp(4.7,yA-0.08,p.q0);p.p[1]+= (ty-p.p[1])*Math.min(1,dt*1.3*d.sep*3+dt*0.05);
+        const q=rIn(p.p[1])*0.75*p.q0;p.p[0]=FX+Math.cos(p.a0)*q;p.p[2]=Math.sin(p.a0)*q;
+        p.c=p.org?[0.97,0.72,0.25,0.9*(1-d.sep)]:[0.3,0.55,0.95,0.9*(1-d.sep)];break;}
+    }
+    if(keep){if(p.t!=='str'&&p.t!=='drp')p.wx=jx;out.push(p);}
+  }
+  parts=out;
+}
+
+/* ---------- Caméra ---------- */
+const PRESET={1:{t:[0.4,5.8,0],d:17,th:0.5,ph:0.2},2:{t:[FX,4.6,0],d:12.5,th:0.35,ph:0.18},3:{t:[CX+1,1.8,0],d:8.6,th:0.12,ph:0.28}};
+const cam={t:[0.4,5.8,0],d:17,th:0.5,ph:0.2,gt:[0.4,5.8,0],gd:17,gth:0.5,gph:0.2};
+function goCam(n){const p=PRESET[n];cam.gt=p.t.slice();cam.gd=p.d;cam.gth=p.th;cam.gph=p.ph;}
+const ptrs=new Map();let pinch0=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a[0]-b[0],a[1]-b[1]);}});
+cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const pr=ptrs.get(e.pointerId);const dx=e.clientX-pr[0],dy=e.clientY-pr[1];ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptrs.size===1){cam.gth-=dx*0.008;cam.gph=clamp(cam.gph+dy*0.006,-0.05,1.25);}
+  else if(ptrs.size===2){const [a,b]=[...ptrs.values()];const dd=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch0){cam.gd=clamp(cam.gd*pinch0/dd,4,34);}pinch0=dd;}});
+const up=e=>{ptrs.delete(e.pointerId);pinch0=0;};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.gd=clamp(cam.gd*(1+e.deltaY*0.0012),4,34);},{passive:false});
+
+/* ---------- Légendes ---------- */
+const LBL=[];
+function lbl(step,text,fn,side='r',cls=''){const el=document.createElement('div');el.className='lbl '+side+(cls?' '+cls:'');el.textContent=text;document.getElementById('labels').appendChild(el);LBL.push({step,fn,el,side,text});}
+const wp=(o,p)=>{const v=xf(model(o),p);return [v[0],v[1],v[2]];};
+lbl(1,'Réfrigérant à boules',()=>[-0.75,9.3,0],'l');
+lbl(1,'Ballon',()=>[-1.3,3.8,0],'l');
+lbl(1,'Mélange réactionnel',()=>S.r.vol>0?[1.0,flaskLiqTop()-0.35,0.3]:null,'r');
+lbl(1,'Chauffe-ballon',()=>[1.75,2.2,0.2],'r');
+lbl(1,'Support élévateur',()=>[-1.6,0.6,1.2],'l');
+lbl(1,'Pierre ponce',()=>S.r.pumice?[-0.5,RC-RR+0.15,0.3]:null,'l');
+lbl(1,'Entrée d\'eau froide',()=>[1.3,S.r.dir==='bas'?NZ_IN:NZ_OUT,0],'r','blue');
+lbl(1,'Sortie d\'eau',()=>[1.3,S.r.dir==='bas'?NZ_OUT:NZ_IN,0],'r','red');
+lbl(2,'Ampoule à décanter',()=>wp(fun,[0.9,7.8-FP,0]),'r');
+lbl(2,'Bouchon',()=>S.d.stopper?wp(fun,[0.45,9.1-FP,0]):null,'r');
+lbl(2,'Robinet',()=>wp(fun,[0.2,4.22-FP,0.45]),'r');
+lbl(2,'Bécher',()=>[FX+1.0,1.1,0],'r');
+lbl(2,'Phase organique · d = 0,87',()=>S.d.sep>0.6?[FX+0.6,(funH(S.d.Vaq)+funH(S.d.Vaq+S.d.Vorg))/2,0.3]:null,'r');
+lbl(2,'Phase aqueuse · eau salée',()=>S.d.sep>0.6&&S.d.Vaq>3?[FX+0.35,(4.6+funH(S.d.Vaq))/2+0.1,0.3]:null,'r');
+lbl(3,'Cuve à chromatographie',()=>[CX+1.3,3.1,0.75],'r');
+lbl(3,'Éluant',()=>[CX+1.25,0.25,0.75],'r');
+lbl(3,'Plaque CCM',()=>wp(plate,[0.9,2.3,0]),'r');
+lbl(3,'Ligne de dépôt',()=>S.c.dep?wp(plate,[-0.82,0.5,0.03]):null,'l');
+lbl(3,'Front de l\'éluant',()=>S.c.front>0.6?wp(plate,[-0.82,S.c.front,0.03]):null,'l');
+for(const [id,x] of [['A',-0.55],['B',0],['C',0.55]])lbl(3,id,()=>S.c.dep?wp(plate,[x,0.32,0.05]):null,'c','c');
+
+let VP=null,W=1,H=1;
+function placeLabels(){
+  for(const L of LBL){
+    let p=(S.labels&&L.step===S.step&&VP)?L.fn():null;
+    if(!p){L.el.hidden=true;continue;}
+    const c=xf(VP,p);if(c[3]<=0.1){L.el.hidden=true;continue;}
+    const x=(c[0]/c[3]*0.5+0.5)*W,y=(1-(c[1]/c[3]*0.5+0.5))*H;
+    if(x<-50||x>W+50||y<-20||y>H+20){L.el.hidden=true;continue;}
+    L.el.hidden=false;
+    const dx=L.side==='r'?14:L.side==='l'?-14:0;
+    L.el.style.transform=`translate(${x+dx}px,${y}px) translate(${L.side==='l'?'-100%':L.side==='c'?'-50%':'0'},-50%)`;
+  }
+}
+
+/* ---------- Rendu ---------- */
+let bgc=[0.86,0.9,0.91];
+function readTheme(){const s=getComputedStyle(document.documentElement).getPropertyValue('--stage').trim();const m=/^#?([0-9a-f]{6})$/i.exec(s);
+  if(m){const n=parseInt(m[1],16);bgc=[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];}
+  const dark=bgc[0]<0.4;wall.color=dark?[0.2,0.24,0.27]:[0.86,0.89,0.9];}
+function frame(){
+  if(!gl)return;
+  const dpr=Math.min(window.devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+  gl.viewport(0,0,cv.width,cv.height);gl.clearColor(bgc[0],bgc[1],bgc[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  const k=0.08;for(let i=0;i<3;i++)cam.t[i]+= (cam.gt[i]-cam.t[i])*k;cam.d+=(cam.gd-cam.d)*k;cam.th+=(cam.gth-cam.th)*0.15;cam.ph+=(cam.gph-cam.ph)*0.15;
+  const eye=[cam.t[0]+cam.d*Math.cos(cam.ph)*Math.sin(cam.th),cam.t[1]+cam.d*Math.sin(cam.ph),cam.t[2]+cam.d*Math.cos(cam.ph)*Math.cos(cam.th)];
+  const fov=0.75,proj=persp(fov,W/Math.max(1,H),0.1,120),view=lookAt(eye,cam.t,[0,1,0]);VP=mul(proj,view);
+  gl.useProgram(P);gl.uniformMatrix4fv(loc.uP,false,proj);gl.uniformMatrix4fv(loc.uV,false,view);gl.uniform3fv(loc.uCam,eye);
+  gl.enableVertexAttribArray(loc.aP);gl.enableVertexAttribArray(loc.aN);gl.disable(gl.CULL_FACE);gl.enable(gl.DEPTH_TEST);
+  const drawO=o=>{if(!o.vis||!o.mesh.n)return;gl.bindBuffer(gl.ARRAY_BUFFER,o.mesh.b);gl.vertexAttribPointer(loc.aP,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(loc.aN,3,gl.FLOAT,false,24,12);
+    gl.uniformMatrix4fv(loc.uM,false,model(o));gl.uniform3fv(loc.uC,o.color);gl.uniform1f(loc.uA,o.alpha);gl.uniform1f(loc.uG,o.glass);gl.uniform1f(loc.uE,o.emit);gl.drawArrays(gl.TRIANGLES,0,o.mesh.n);};
+  gl.disable(gl.BLEND);gl.depthMask(true);
+  for(const o of objs)if(o.alpha>=1&&!o.glass)drawO(o);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+  const tr=objs.filter(o=>o.vis&&(o.alpha<1||o.glass));
+  tr.sort((a,b)=>a.order-b.order);for(const o of tr)drawO(o);
+  gl.disableVertexAttribArray(loc.aN);
+  // particules
+  if(parts.length){
+    const buf=new Float32Array(parts.length*8);let i=0;
+    for(const p of parts){if(!p.p||!p.c)continue;buf[i++]=p.p[0]+(p.wx||0);buf[i++]=p.p[1];buf[i++]=p.p[2];buf[i++]=p.c[0];buf[i++]=p.c[1];buf[i++]=p.c[2];buf[i++]=p.c[3];buf[i++]=p.s;}
+    gl.useProgram(PP);gl.uniformMatrix4fv(ploc.uP,false,proj);gl.uniformMatrix4fv(ploc.uV,false,view);gl.uniform1f(ploc.uH,cv.height*0.5/Math.tan(fov/2));
+    gl.bindBuffer(gl.ARRAY_BUFFER,pbuf);gl.bufferData(gl.ARRAY_BUFFER,buf,gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(ploc.aP);gl.enableVertexAttribArray(ploc.aC);gl.enableVertexAttribArray(ploc.aS);
+    gl.vertexAttribPointer(ploc.aP,3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(ploc.aC,4,gl.FLOAT,false,32,12);gl.vertexAttribPointer(ploc.aS,1,gl.FLOAT,false,32,28);
+    gl.drawArrays(gl.POINTS,0,i/8);
+    gl.disableVertexAttribArray(ploc.aC);gl.disableVertexAttribArray(ploc.aS);
+  }
+  gl.depthMask(true);
+}
+
+/* ---------- Panneau ---------- */
+const $=id=>document.getElementById(id);
+const panel=$('panel');
+function B(act,key,label,opt={}){const cls=['btn'];if(opt.done)cls.push('done');if(opt.on)cls.push('on');if(opt.hot)cls.push('hot');
+  return `<button class="${cls.join(' ')}" data-act="${act}" id="b-${act}"${opt.dis?' disabled':''}><span class="k">${opt.done?'✓':key}</span><span>${label}${opt.sub?`<small>${opt.sub}</small>`:''}</span></button>`;}
+function quiz(id,q,opts,ans,fbOk,fbNo){const st=S.quizState[id];
+  return `<div class="quiz"><p>${q}</p><div class="opts">${opts.map((o,i)=>`<button data-quiz="${id}" data-i="${i}" class="${st!=null&&st===i?(i===ans?'right':'wrong'):''}">${o}</button>`).join('')}</div>
+  ${st!=null?`<div class="fb">${st===ans?'<b style="color:var(--ok)">Exact.</b> '+fbOk:'<b style="color:var(--heat)">Pas tout à fait.</b> '+fbNo}</div>`:''}</div>`;}
+S.quizState={};
+const STEPS={1:['Étape 1','Chauffage à reflux'],2:['Étape 2','Extraction par décantation'],3:['Étape 3','Chromatographie (CCM)']};
+
+function renderPanel(){
+  const st=S.step;let h='';
+  if(st===1){const r=S.r;
+    h=`<div><h2>Transformation : chauffage à reflux</h2><p class="intro">Synthèse de l'acétate d'isoamyle, l'ester à odeur de banane.</p></div>
+    <div class="eq">alcool isoamylique + acide acétique → acétate d'isoamyle + eau<span class="f">C₅H₁₂O + C₂H₄O₂ → C₇H₁₄O₂ + H₂O</span></div>
+    <div class="inst"><div class="gauge"><small>Température</small><b id="g-T">20 °C</b></div><div class="gauge"><small>Durée du reflux</small><b id="g-t">0 min</b></div><div class="gauge"><small>Volume</small><b id="g-v">0 mL</b></div></div>
+    <div><div class="prog-row"><span>Avancement de la synthèse</span><b id="g-p">0 %</b></div><div class="bar"><i id="g-pb"></i></div></div>
+    <div><h3>Préparer le ballon</h3><div class="acts">
+      ${B('alc','1','Verser 20 mL d\'alcool isoamylique',{done:r.alc})}
+      ${B('acid','2','Verser 30 mL d\'acide acétique',{done:r.acid})}
+      ${B('cat','3','Ajouter quelques gouttes d\'acide sulfurique',{done:r.cat,sub:'Catalyseur : accélère la réaction'})}
+      ${B('pumice','4','Ajouter de la pierre ponce',{done:r.pumice,sub:'Régularise l\'ébullition'})}
+    </div></div>
+    <div><h3>Réfrigérant</h3><div class="acts">
+      ${B('water','5',r.water?'Fermer l\'eau du réfrigérant':'Ouvrir l\'eau du réfrigérant',{on:r.water})}
+      <div class="seg" role="group" aria-label="Branchement de l'eau"><button data-act="dirbas" aria-pressed="${r.dir==='bas'}">Eau entrant en bas</button><button data-act="dirhaut" aria-pressed="${r.dir==='haut'}">Eau entrant en haut</button></div>
+    </div></div>
+    <div><h3>Chauffage</h3><div class="acts">${B('heat','6',r.heat?'Arrêter le chauffage':'Allumer le chauffe-ballon',{on:r.heat,hot:true})}</div></div>
+    <div class="msg" id="msg"></div>
+    <ul class="roles"><li><b>Chauffage :</b> accélère la réaction.</li><li><b>Réfrigérant :</b> condense les vapeurs, qui retombent dans le ballon (pas de perte de matière).</li><li><b>Pierre ponce :</b> régularise l'ébullition.</li></ul>
+    <button class="reset" data-act="reset1">Réinitialiser l'étape</button>`;
+  }
+  if(st===2){const d=S.d;
+    h=`<div><h2>Traitement : extraction par décantation</h2><p class="intro">On sépare l'ester du reste du mélange refroidi grâce à l'eau salée.</p></div>
+    <div class="chips"><span class="chip">Ester <b>d = 0,87</b></span><span class="chip">Eau salée <b>d ≈ 1,2</b></span><span class="chip">Ester dans l'eau salée : <b>quasi insoluble</b></span></div>
+    <div class="inst"><div class="gauge"><small>Phase organique</small><b id="g-o">0 mL</b></div><div class="gauge"><small>Phase aqueuse</small><b id="g-a">0 mL</b></div><div class="gauge"><small>Bécher</small><b id="g-b">0 mL</b></div></div>
+    <div class="acts">
+      ${B('fill','1','Verser le mélange refroidi dans l\'ampoule',{done:d.filled})}
+      ${B('salt','2','Ajouter 40 mL d\'eau salée',{done:d.salted})}
+      ${B('shake','3','Boucher et agiter',{done:d.mixed,sub:'Dégazer de temps en temps'})}
+      ${B('settle','4','Laisser décanter',{done:d.sep>=1})}
+      ${B('stopper','5',d.stopper?'Retirer le bouchon':'Remettre le bouchon',{on:!d.stopper&&d.mixed})}
+      ${B('open','6',d.open?'Fermer le robinet':'Ouvrir le robinet',{on:d.open,done:d.drained})}
+    </div>
+    <div class="msg" id="msg"></div>
+    ${d.drained?quiz('d1','Où se trouve l\'acétate d\'isoamyle ?',['Dans le bécher','Dans l\'ampoule'],1,'L\'ester est moins dense que l\'eau salée (0,87 < 1,2) : il forme la phase supérieure, restée dans l\'ampoule.','Le bécher contient la phase aqueuse (eau salée, acide acétique en excès). L\'ester, moins dense, est resté en haut, dans l\'ampoule.'):''}
+    <button class="reset" data-act="reset2">Réinitialiser l'étape</button>`;
+  }
+  if(st===3){const c=S.c,D=(c.front-0.5)*2.5;
+    h=`<div><h2>Identification : chromatographie sur couche mince</h2><p class="intro">On compare le produit obtenu aux espèces de référence.</p></div>
+    <div class="chips"><span class="chip"><b>A</b> alcool isoamylique pur</span><span class="chip"><b>B</b> acétate d'isoamyle pur</span><span class="chip"><b>C</b> produit synthétisé</span></div>
+    <div class="acts">
+      ${B('dep','1','Déposer A, B et C sur la ligne de dépôt',{done:c.dep,sub:'Ligne tracée au crayon, au-dessus du niveau de l\'éluant'})}
+      ${B('place','2','Placer la plaque dans la cuve et fermer',{done:c.inside||c.out})}
+      ${B('elute','3','Lancer l\'élution',{done:c.front>=2.5,on:c.eluting})}
+      ${B('take','4','Retirer la plaque et marquer le front',{done:c.out})}
+      ${B('reveal','5','Révéler les taches sous UV',{done:c.revealed})}
+    </div>
+    <div class="msg" id="msg"></div>
+    ${c.revealed?`<div><h3>Rapports frontaux  R<sub>f</sub> = d / D</h3><table class="rf"><thead><tr><th>Tache</th><th>d (cm)</th><th>D (cm)</th><th>R<sub>f</sub></th></tr></thead><tbody>
+      <tr><td>A</td><td>${(RF.A*D).toFixed(1)}</td><td>${D.toFixed(1)}</td><td>${RF.A.toFixed(2)}</td></tr>
+      <tr><td>B</td><td>${(RF.B*D).toFixed(1)}</td><td>${D.toFixed(1)}</td><td>${RF.B.toFixed(2)}</td></tr>
+      <tr><td>C (2 taches)</td><td>${(RF.A*D).toFixed(1)} et ${(RF.B*D).toFixed(1)}</td><td>${D.toFixed(1)}</td><td>${RF.A.toFixed(2)} et ${RF.B.toFixed(2)}</td></tr></tbody></table></div>
+      ${quiz('c1','L\'acétate d\'isoamyle a-t-il été synthétisé ?',['Oui','Non'],0,'C présente une tache à la même hauteur que B (même R<sub>f</sub>) : l\'ester est présent.','Regardez la tache haute de C : elle est à la même hauteur que B.')}
+      ${quiz('c2','Le produit obtenu est-il pur ?',['Oui','Non'],1,'C présente deux taches : la seconde, au niveau de A, montre qu\'il reste de l\'alcool isoamylique. Il faut purifier le produit.','Un produit pur ne donne qu\'une seule tache. C en donne deux.')}`:''}
+    <button class="reset" data-act="reset3">Réinitialiser l'étape</button>`;
+  }
+  h+=`<div class="foot">Simulation conçue par <span class="sig" style="display:inline;font-size:12px"><i style="font-size:13px">Hicham</i> MESBAH</span></div>`;
+  panel.innerHTML=h;lastMsg='';
+  $('chip').innerHTML=`<small>${STEPS[st][0]}</small>${STEPS[st][1]}`;
+  for(const t of document.querySelectorAll('.tab'))t.setAttribute('aria-selected',String(+t.dataset.step===st));
+}
+
+function autoMsg(){
+  const st=S.step;
+  if(S.flash&&S.flashT>0)return S.flash;
+  if(st===1){const r=S.r,boil=r.heat&&r.T>=99.5;
+    if(r.done)return {type:'ok',title:'Synthèse terminée',text:'Arrêtez le chauffage, laissez refroidir puis passez à l\'étape 2 : le traitement.'};
+    if(boil&&!r.water)return {type:'danger',title:'Vapeurs perdues',text:'Sans eau dans le réfrigérant, les vapeurs ne se condensent pas : elles s\'échappent par le haut. Ouvrez l\'eau.'};
+    if(boil&&r.dir==='haut')return {type:'warn',title:'Mauvais branchement',text:'L\'eau entrant par le haut s\'écoule sans remplir le réfrigérant : la condensation est incomplète. L\'eau froide doit entrer par le bas.'};
+    if(boil&&!r.pumice)return {type:'warn',title:'Soubresauts',text:'L\'ébullition est irrégulière et provoque des projections. Il fallait ajouter de la pierre ponce avant de chauffer.'};
+    if(boil&&!(r.alc&&r.acid))return {type:'warn',title:'Réactif manquant',text:'Il manque un réactif : la réaction ne peut pas se produire.'};
+    if(boil&&!r.cat)return {type:'info',title:'Reflux en cours',text:'Sans catalyseur, la réaction est très lente. L\'acide sulfurique l\'accélère.'};
+    if(boil)return {type:'info',title:'Reflux en cours',text:'Les vapeurs se condensent dans le réfrigérant et retombent dans le ballon : aucune perte de matière.'};
+    if(r.heat)return {type:'info',title:'Chauffage',text:'Le mélange chauffe jusqu\'à l\'ébullition.'};
+    if(!r.alc||!r.acid)return {type:'',title:'À faire',text:'Versez les deux réactifs dans le ballon.'};
+    if(!r.pumice)return {type:'',title:'À faire',text:'Ajoutez quelques grains de pierre ponce avant de chauffer.'};
+    if(!r.water)return {type:'',title:'À faire',text:'Faites circuler l\'eau froide dans le réfrigérant avant de chauffer.'};
+    return {type:'',title:'Prêt',text:'Allumez le chauffe-ballon.'};}
+  if(st===2){const d=S.d;
+    if(d.drained)return {type:'ok',title:'Extraction réussie',text:'La phase organique (l\'ester) est dans l\'ampoule. On la sèche ensuite avec du sulfate de magnésium anhydre.'};
+    if(d.open)return {type:'info',title:'Écoulement',text:'La phase inférieure (aqueuse) s\'écoule dans le bécher. Le robinet se fermera à l\'interface.'};
+    if(d.shake>0)return {type:'info',title:'Agitation',text:'L\'agitation met l\'ester en contact avec l\'eau salée : l\'acide et l\'alcool solubles passent dans l\'eau.'};
+    if(d.separating)return {type:'info',title:'Décantation',text:'Les deux liquides non miscibles se séparent : le moins dense passe au-dessus.'};
+    if(d.sep>=1&&d.stopper)return {type:'',title:'À faire',text:'Retirez le bouchon, sinon le liquide ne pourra pas s\'écouler.'};
+    if(d.sep>=1)return {type:'',title:'À faire',text:'Ouvrez le robinet pour recueillir la phase inférieure.'};
+    if(d.mixed)return {type:'',title:'À faire',text:'Posez l\'ampoule sur son support et laissez décanter.'};
+    if(d.salted)return {type:'',title:'À faire',text:'Bouchez puis agitez pour bien mélanger les deux liquides.'};
+    if(d.filled)return {type:'',title:'À faire',text:'Ajoutez l\'eau salée. L\'ester y est quasi insoluble : c\'est le relargage.'};
+    return {type:'',title:'À faire',text:'Versez le mélange refroidi de l\'étape 1 dans l\'ampoule à décanter (robinet fermé).'};}
+  if(st===3){const c=S.c;
+    if(c.revealed)return {type:'ok',title:'Lecture du chromatogramme',text:'Comparez les hauteurs des taches de C avec celles des références A et B.'};
+    if(c.out)return {type:'',title:'À faire',text:'Les taches sont invisibles à l\'œil nu : révélez-les sous lampe UV.'};
+    if(c.eluting)return {type:'info',title:'Élution',text:'L\'éluant monte par capillarité et entraîne chaque espèce à sa propre vitesse.'};
+    if(c.front>=2.5)return {type:'',title:'À faire',text:'Retirez la plaque et marquez le front de l\'éluant au crayon.'};
+    if(c.inside)return {type:'',title:'À faire',text:'Lancez l\'élution.'};
+    if(c.dep)return {type:'',title:'À faire',text:'Placez la plaque dans la cuve : la ligne de dépôt doit rester au-dessus de l\'éluant.'};
+    return {type:'',title:'À faire',text:'Déposez une goutte de chaque échantillon sur la ligne de dépôt.'};}
+}
+let lastMsg='';
+function updateMsg(){const el=$('msg');if(!el)return;const m=autoMsg();const key=m.type+m.title+m.text;if(key===lastMsg)return;lastMsg=key;el.className='msg '+m.type;el.innerHTML=`<b>${m.title}</b>${m.text}`;}
+function updateGauges(){
+  if(S.step===1){const r=S.r,t=$('g-T');if(t){t.textContent=`${Math.round(r.T)} °C`;t.classList.toggle('hot',r.T>60);}
+    $('g-t')&&($('g-t').textContent=`${Math.floor(r.time)} min`);$('g-v')&&($('g-v').textContent=`${Math.round(r.vol)} mL`);
+    $('g-p')&&($('g-p').textContent=`${Math.round(r.prog)} %`);$('g-pb')&&($('g-pb').style.width=r.prog+'%');}
+  if(S.step===2){const d=S.d;const org=d.filled&&(d.salted?d.sep>0||!d.mixed:false)?d.Vorg:0;
+    $('g-o')&&($('g-o').textContent=d.filled&&d.salted&&(d.sep>=1||!d.mixed)?`${d.Vorg} mL`:'—');
+    $('g-a')&&($('g-a').textContent=d.filled&&d.salted&&(d.sep>=1||!d.mixed)?`${Math.round(d.Vaq)} mL`:'—');
+    $('g-b')&&($('g-b').textContent=`${Math.round(d.Vb)} mL`);}
+}
+
+/* ---------- Actions ---------- */
+function act(a){
+  const r=S.r,d=S.d,c=S.c;
+  switch(a){
+    case 'alc':case 'acid':case 'cat':
+      if(r.T>40){flash('warn','Trop chaud','Laissez refroidir le ballon avant d\'y ajouter un produit.');break;}
+      if(a==='alc'&&!r.alc){r.alc=true;r.vol+=20;}if(a==='acid'&&!r.acid){r.acid=true;r.vol+=30;}if(a==='cat'&&!r.cat){r.cat=true;r.vol+=1;}break;
+    case 'pumice':
+      if(r.T>40){flash('danger','Danger','Ne jamais ajouter de pierre ponce dans un liquide chaud : l\'ébullition brutale provoque des projections. Laissez refroidir.');break;}
+      r.pumice=true;stones.forEach(s=>s.vis=true);break;
+    case 'water':r.water=!r.water;tapH.rz=0;tapH.ry=r.water?PI/2:0;break;
+    case 'dirbas':r.dir='bas';break;case 'dirhaut':r.dir='haut';break;
+    case 'heat':if(!r.heat&&r.vol<=0){flash('warn','Ballon vide','Versez d\'abord les réactifs dans le ballon.');break;}r.heat=!r.heat;break;
+    case 'reset1':S.r=R0();stones.forEach(s=>s.vis=false);parts=parts.filter(p=>!['bub','vap','drop','esc','wat','spl'].includes(p.t));lastFlaskVol=-1;tapH.ry=0;break;
+    case 'fill':if(!d.filled){d.filled=true;d.Vaq=26;}break;
+    case 'salt':if(!d.filled){flash('warn','Ampoule vide','Versez d\'abord le mélange réactionnel.');break;}if(!d.salted){d.salted=true;d.Vaq+=40;}break;
+    case 'shake':if(!d.salted){flash('warn','Pas encore','Ajoutez d\'abord l\'eau salée.');break;}if(d.open)break;d.stopper=true;d.shake=2.6;d.sep=0;d.mixed=false;break;
+    case 'settle':if(!d.mixed){flash('warn','Pas encore','Agitez d\'abord l\'ampoule bouchée.');break;}if(d.sep<1)d.separating=true;break;
+    case 'stopper':if(d.shake>0)break;d.stopper=!d.stopper;break;
+    case 'open':
+      if(d.open){d.open=false;break;}
+      if(!d.filled||d.drained)break;
+      if(d.mixed&&d.sep<1){flash('warn','Trop tôt','Attendez que les deux phases soient bien séparées.');break;}
+      if(!d.mixed&&d.salted){flash('warn','Trop tôt','Agitez puis laissez décanter avant d\'ouvrir le robinet.');break;}
+      if(!d.salted){flash('warn','Trop tôt','Ajoutez d\'abord l\'eau salée.');break;}
+      if(d.stopper){flash('warn','Rien ne coule','Le bouchon empêche l\'air d\'entrer : retirez-le avant d\'ouvrir le robinet.');break;}
+      d.open=true;break;
+    case 'reset2':S.d=D0();fun.rz=0;fun.pos=[FX,FP,0];lastFun='';lastB=-1;parts=parts.filter(p=>!['str','drp'].includes(p.t));delete S.quizState.d1;break;
+    case 'dep':if(!c.dep&&!c.inside&&!c.anim){c.dep=true;spots.forEach(s=>s.o.vis=true);}break;
+    case 'place':if(!c.dep){flash('warn','Pas encore','Déposez d\'abord les échantillons sur la plaque.');break;}
+      if(c.inside||c.out||c.anim)break;
+      c.anim={t:0,a:{p:plate.pos.slice(),rx:plate.rx},b:{p:[CX,0.06,0],rx:0},done:()=>{c.inside=true;c.lid=true;lid.pos=[CX,3.46,0];}};break;
+    case 'elute':if(!c.inside){flash('warn','Pas encore','Placez d\'abord la plaque dans la cuve fermée.');break;}if(c.front<2.5)c.eluting=true;break;
+    case 'take':if(!c.inside||c.anim)break;if(c.front<2.4){flash('warn','Trop tôt','Attendez que l\'éluant soit presque arrivé en haut de la plaque.');break;}
+      c.eluting=false;lid.pos=[CX+3.3,0.04,-0.6];c.lid=false;
+      c.anim={t:0,a:{p:plate.pos.slice(),rx:0},b:{p:[CX+3.0,0.06,0.6],rx:-0.0},done:()=>{c.inside=false;c.out=true;frontMark.vis=true;frontMark.pos[1]=c.front;cam.gt=[CX+2.2,1.6,0.6];cam.gd=6.5;}};break;
+    case 'reveal':if(!c.out){flash('warn','Pas encore','Retirez d\'abord la plaque de la cuve.');break;}c.revealed=true;break;
+    case 'reset3':S.c=C0();plate.pos=[CX+3.2,0.06,0.9];plate.rx=-PI/2;lid.pos=[CX+3.3,0.04,-0.6];frontMark.vis=false;spots.forEach(s=>{s.o.vis=false;});['c1','c2'].forEach(k=>delete S.quizState[k]);goCam(3);break;
+  }
+  renderPanel();
+}
+panel.addEventListener('click',e=>{
+  const q=e.target.closest('[data-quiz]');if(q){S.quizState[q.dataset.quiz]=+q.dataset.i;renderPanel();return;}
+  const b=e.target.closest('[data-act]');if(b&&!b.disabled)act(b.dataset.act);});
+for(const t of document.querySelectorAll('.tab'))t.addEventListener('click',()=>setStep(+t.dataset.step));
+function setStep(n){S.step=n;S.flash=null;goCam(n);renderPanel();}
+$('btnLbl').addEventListener('click',e=>{S.labels=!S.labels;e.currentTarget.setAttribute('aria-pressed',String(S.labels));});
+$('btnCam').addEventListener('click',()=>goCam(S.step));
+try{const mq=matchMedia('(prefers-color-scheme: dark)');mq.addEventListener&&mq.addEventListener('change',readTheme);}catch(e){}
+new MutationObserver(readTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+/* ---------- Boucle ---------- */
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(S.flashT>0){S.flashT-=dt;if(S.flashT<=0)S.flash=null;}
+  stepReflux(dt);stepDecant(dt);stepCCM(dt);
+  updateFlaskMesh();updateFunMesh();updateBeaker();
+  // couleur du mélange + voyant
+  const r=S.r;flaskLiq.color=mixc(COL.mix,COL.ester,r.prog/100*0.8);led.color=r.heat?[1,0.3,0.12]:[0.35,0.1,0.08];led.emit=r.heat?0.9:0;
+  jackFull.vis=r.water&&r.dir==='bas';jackPart.vis=r.water&&r.dir==='haut';
+  stopOn.vis=S.d.stopper;stopOff.vis=!S.d.stopper;
+  updateParts(dt);frame();placeLabels();updateMsg();updateGauges();
+  requestAnimationFrame(loop);
+}
+readTheme();renderPanel();
+requestAnimationFrame(loop);
+</script>
+
+</body>
+</html>
